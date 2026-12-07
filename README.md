@@ -69,3 +69,20 @@ process — not raw QPS. Swap in your own assumptions.
 
 ## Checklist per stage gate
 Measure first (p95/p99, saturation) → find bottleneck → smallest fix → load test → ship behind flag → watch SLOs.
+
+## Reference implementation (TypeScript · pnpm · Fastify · Next.js)
+
+```
+apps/api   Fastify 5 + zod: helmet, CORS, rate limit, keyset pagination,
+           cache-aside w/ request coalescing + jittered TTL, graceful shutdown
+apps/web   Next.js 15 (App Router, standalone output): server-rendered list, ISR (5s)
+```
+Storage and cache sit behind interfaces (`ItemStore`, `Cache`) with in-memory
+defaults; swap in Postgres (+ read replicas) and Redis at Stages 2–3.
+
+```
+pnpm install
+pnpm dev          # api :4000 and web :3000
+pnpm test         # api tests (node:test)
+pnpm typecheck && pnpm build
+```
