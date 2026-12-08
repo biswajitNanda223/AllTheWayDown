@@ -86,3 +86,18 @@ pnpm dev          # api :4000 and web :3000
 pnpm test         # api tests (node:test)
 pnpm typecheck && pnpm build
 ```
+
+## Scaling lab (1 core vs many cores)
+
+```
+pnpm lab        # control server :4001 + Fastify cluster on :4000 (starts with 1 worker)
+pnpm dev:web    # then open http://localhost:3000/lab
+```
+The UI shows each Fastify worker process (CPU %, event-loop busy %, req/s, loop lag), live
+throughput and p50/p95/p99 latency, and a **benchmark ladder** (1 → 2 → cores → 2×cores workers).
+Add/remove workers live, switch between **CPU-bound** (`/work?ms=`, blocks the loop) and
+**I/O-bound** (`/io?ms=`, awaits) workloads, and watch the difference.
+
+Measured on a 4-core box, 5 ms CPU/request, 64 clients: 1 worker ≈ 186 req/s, 2 ≈ 377, 4 ≈ 733
+(3.9×); more workers than cores adds nothing. Code: `apps/api/src/lab/` (manager = cluster primary
++ SSE, worker = Fastify, loadgen = separate client process) and `apps/web/app/lab/`.

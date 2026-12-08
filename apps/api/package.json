@@ -8,7 +8,9 @@
     "build": "tsc -p .",
     "start": "node dist/server.js",
     "typecheck": "tsc -p . --noEmit",
-    "test": "NODE_ENV=test tsx --test src/app.test.ts"
+    "test": "NODE_ENV=test tsx --test src/app.test.ts",
+    "lab": "node --import tsx src/lab/manager.ts",
+    "lab:start": "node dist/lab/manager.js"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.0",

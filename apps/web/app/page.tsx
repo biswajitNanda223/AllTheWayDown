@@ -12,7 +12,8 @@ export default async function Home() {
     if (res.ok) data = await res.json();
   } catch {}
   return (
-    <main>
+    <main style={{ maxWidth: 640, margin: "2rem auto" }}>
+      <p><a href="/lab">→ Fastify scaling lab (1 core vs many)</a></p>
       <h1>Items</h1>
       <NewItem />
       <ul>{data.items.map((i) => <li key={i.id}>{i.title}</li>)}</ul>

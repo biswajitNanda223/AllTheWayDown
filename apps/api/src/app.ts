@@ -6,16 +6,32 @@ import { z } from "zod";
 import { cached, MemoryCache, type Cache } from "./cache.js";
 import { MemoryStore, type ItemStore } from "./store.js";
 
-export interface Deps { store?: ItemStore; cache?: Cache; rateMax?: number }
+export interface Deps { store?: ItemStore; cache?: Cache; rateMax?: number; logger?: boolean }
 
-export async function buildApp({ store = new MemoryStore(), cache = new MemoryCache(), rateMax = 300 }: Deps = {}) {
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+export async function buildApp({ store = new MemoryStore(), cache = new MemoryCache(), rateMax = 300, logger = process.env.NODE_ENV !== "test" }: Deps = {}) {
+  const app = Fastify({ logger });
 
   await app.register(helmet);
   await app.register(cors, { origin: process.env.WEB_ORIGIN ?? true });
   await app.register(rateLimit, { max: rateMax, timeWindow: "1 minute" });
 
   app.get("/healthz", async () => ({ ok: true }));
+
+  // --- Scaling-lab workloads (exempt from rate limiting) ---
+  const Ms = z.object({ ms: z.coerce.number().min(0).max(1000).default(5) });
+  // CPU-bound: blocks the event loop for `ms` -> one process tops out near 1000/ms req/s.
+  app.get("/work", { config: { rateLimit: false } }, async (req) => {
+    const { ms } = Ms.parse(req.query);
+    const end = performance.now() + ms;
+    while (performance.now() < end) { /* burn CPU */ }
+    return { pid: process.pid, kind: "cpu", ms };
+  });
+  // I/O-bound: waits `ms` without holding the event loop -> one process handles thousands concurrently.
+  app.get("/io", { config: { rateLimit: false } }, async (req) => {
+    const { ms } = Ms.parse(req.query);
+    await new Promise((r) => setTimeout(r, ms));
+    return { pid: process.pid, kind: "io", ms };
+  });
 
   const Page = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
